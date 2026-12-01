@@ -27,11 +27,11 @@ rules:
   # Which site is failing, when several share one nginx
   - id: host-5xx
     when: { field: status, op: gte, value: 500 }
-    group_by: host
+    group_by: server_name
     threshold: { count: 20, window: 1m }
     cooldown: 10m
     notify: [console]
-    message: "High 5xx rate on {host}, latest: {request_path} -> {status}"
+    message: "High 5xx rate on {server_name}, latest: {request_path} -> {status}"
 
   # /export/ is slow by design
   - id: slow-request
@@ -39,6 +39,7 @@ rules:
       all:
         - { field: request_time, op: gt, value: 5 }
         - not: { field: request_path, op: prefix, value: /export/ }
+    group_by: server_name
     cooldown: 5m
     notify: [console]
     message: "{request_path} took {request_time}s"
@@ -55,6 +56,7 @@ rules:
       all:
         - { field: request_path, op: eq, value: /healthz }
         - { field: status, op: ne, value: 200 }
+    group_by: server_name
     cooldown: 5m
     notify: [ops]
     message: "Health check failed: {host}{request_path} -> {status}"

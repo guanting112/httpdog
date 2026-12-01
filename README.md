@@ -180,6 +180,8 @@ This is what step 5 of the install set up. `deploy/nginx-snippet.conf` goes insi
 log_format httpdog escape=json
     '{"remote_addr":"$remote_addr",'
     '"host":"$host",'
+    '"server_name":"$server_name",'
+    '"site_addr":"$server_name $remote_addr",'
     '"request_method":"$request_method",'
     '"uri":"$uri",'
     '"request_uri":"$request_uri",'
@@ -192,7 +194,7 @@ log_format httpdog escape=json
 access_log syslog:server=unix:/run/httpdog/httpdog.sock,tag=nginx,nohostname httpdog;
 ```
 
-**The field names in rules are the JSON keys here.** To match something else, add a key to `log_format` and rules can use it. httpdog adds one field of its own, `request_path`: the path the client asked for, without the query string. Match paths with it rather than with `uri`, which nginx changes when it hands a request to `index.php` or to an error page.
+**The field names in rules are the JSON keys here.** To match something else, add a key to `log_format` and rules can use it. httpdog adds one field of its own, `request_path`: the path the client asked for, without the query string. Match paths with it rather than with `uri`, which nginx changes when it hands a request to `index.php` or to an error page. `server_name` is the site (the first name of the `server { }` block that took the request) and `site_addr` is the site and the client IP: the example rules group by them, so that each site keeps its own count and cooldown.
 
 ### Notes for both options
 
@@ -240,9 +242,9 @@ rules:
         - { field: request_path, op: prefix, value: /login }
         - { field: request_method, op: eq, value: POST }
         - { field: status, op: in, value: [401, 403] }
-    group_by: remote_addr         # Each IP is counted separately
+    group_by: site_addr           # Each IP on each site is counted separately
     threshold: { count: 20, window: 60s }   # Notify only after 20 hits within 60 seconds
-    cooldown: 10m                 # After notifying, stay quiet about the same IP for 10 minutes
+    cooldown: 10m                 # After notifying, stay quiet about that IP on that site for 10 minutes
     notify: [console, ops]        # Which notifiers to send to
     message: "{remote_addr} repeated login failures"
 ```
@@ -253,7 +255,7 @@ A rule is made of these parts:
 |---|---|
 | `when` | The condition. Each item says which log field to look at, how to compare and what to compare with. Combine them with `all` (every one holds), `any` (at least one holds) and `not` (negation) |
 | `threshold` | How many hits within a period before notifying. Without it, a single hit notifies |
-| `group_by` | Grouping: thresholds and cooldowns are tracked separately per value of this field, e.g. each IP on its own |
+| `group_by` | Grouping: thresholds and cooldowns are tracked separately per value of this field. `site_addr` counts each IP on each site on its own, `remote_addr` each IP across all sites. Without it, the whole rule shares one cooldown |
 | `cooldown` | After a notification, the same group stays quiet for this long. 1 minute when not set |
 | `notify` | Which notifiers to send to |
 | `message` | The notification text; `{field}` is replaced with that log line's value |
@@ -399,6 +401,7 @@ sudo logger -u /run/httpdog/httpdog.sock -d -t nginx \
 | Does not start: `A dependency job for httpdog.service failed`, and `journalctl -u httpdog.socket` shows `Failed to resolve group` | nginx runs as another group on this system. Change `www-data` in `httpdog.socket`, see [who can send logs](#who-can-send-logs) |
 | A rule should match but does not | The field name differs from the key in `log_format`; or the rule matches `uri`, which nginx replaces with `/index.php` or an error page, where `request_path` is needed (see [docs/log-format.md](docs/log-format.md#things-to-watch-out-for)) |
 | Notified once and then nothing | Still within the `cooldown`, 1 minute by default |
+| A rule grouped by `site_addr` notifies once for every IP and site together (the alert ends in `site_addr=` with nothing after it) | nginx's `log_format` has no `server_name` and `site_addr`: the rule file is newer than the nginx snippet. Install the current `deploy/nginx-snippet.conf`, then `sudo nginx -t && sudo systemctl reload nginx` |
 | The log shows `killed by the OOM killer` and httpdog keeps restarting | httpdog reached the memory ceiling in the unit file (`MemoryMax=256M`). The cause is almost always a rule whose `group_by` is something a client chooses freely, such as the path, while a flood of distinct values arrives. Group by something with fewer values (`remote_addr`), shorten that rule's `window` and `cooldown`, or raise `MemoryMax`; see [docs/limits.md](docs/limits.md#known-limitations) |
 | Stops right after starting and is not restarted | The rule file has an error (exit status 78); look at `journalctl -u httpdog -n 20`. While it is down, the first log line that arrives makes systemd try a few more times and then give up on `httpdog.socket` too, so after fixing the file run `sudo systemctl start httpdog && sudo systemctl reload nginx` |
 | One IP trips everyone's threshold | nginx is behind a proxy, so every source IP is the proxy's; set up `real_ip` |

@@ -27,6 +27,7 @@ rules:
       all:
         - { field: request_path, op: prefix, value: /payment/callback }
         - { field: status, op: gte, value: 400 }
+    group_by: server_name
     cooldown: 5m
     notify: [console, ops]
     message: "Payment callback failed: {request_method} {request_path} -> {status} (from {remote_addr})"
@@ -36,6 +37,7 @@ rules:
       all:
         - { field: request_path, op: prefix, value: /payment/callback }
         - { field: request_time, op: gt, value: 3 }
+    group_by: server_name
     cooldown: 5m
     notify: [console]
     message: "Payment callback is slow: {request_path} took {request_time}s"
@@ -50,7 +52,7 @@ rules:
             any:
               - { field: remote_addr, op: prefix, value: "10." }
               - { field: remote_addr, op: in, value: [203.0.113.10, 203.0.113.11] }
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 1h
     notify: [console, ops]
     message: "Unknown source {remote_addr} entered the admin area: {request_method} {request_path} -> {status}"

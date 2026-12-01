@@ -21,7 +21,7 @@ rules:
             - { field: uri, op: prefix, value: /.ssh/ }
             - { field: uri, op: regex, value: '\.(sql|bak|old|swp|tar\.gz|zip)$' }
         - { field: status, op: in, value: [200, 206] }
-    group_by: uri
+    group_by: server_name
     cooldown: 1h
     notify: [console, ops]
     message: "Sensitive file read: {host}{uri} (status {status}, {body_bytes_sent} bytes, from {remote_addr})"
@@ -34,7 +34,7 @@ rules:
         - { field: request_path, op: prefix, value: /.aws/ }
         - { field: request_path, op: prefix, value: /.ssh/ }
         - { field: request_path, op: regex, value: '\.(sql|bak|old|swp|tar\.gz|zip)$' }
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 10m
     notify: [console]
     message: "{remote_addr} tried to access {request_path} (status {status})"
@@ -44,7 +44,7 @@ rules:
       field: request_uri
       op: regex
       value: '(?i)(\.\./|\.\.%2f|%2e%2e(/|%2f)|/etc/passwd)'
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 10m
     notify: [console]
     message: "{remote_addr} possible directory traversal: {request_uri} (status {status})"
@@ -54,7 +54,7 @@ rules:
       field: request_uri
       op: regex
       value: '(?i)(union(\+|%20)+(all(\+|%20)+)?select|information_schema|sleep\(\d+\)|benchmark\()'
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 10m
     notify: [console]
     message: "{remote_addr} possible SQL injection: {request_uri} (status {status})"
@@ -64,14 +64,14 @@ rules:
       field: http_user_agent
       op: regex
       value: '(?i)(sqlmap|nikto|nmap|masscan|zgrab|nuclei|wpscan|dirbuster|gobuster|acunetix)'
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 1h
     notify: [console]
     message: "{remote_addr} is using a scanning tool: {http_user_agent}"
 
   - id: not-found-scan
     when: { field: status, op: eq, value: 404 }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 30, window: 60s }
     cooldown: 10m
     notify: [console]

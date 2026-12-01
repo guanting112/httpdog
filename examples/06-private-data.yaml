@@ -16,7 +16,7 @@ rules:
       all:
         - { field: request_path, op: regex, value: '^/(uploads|storage|files|media)/' }
         - { field: status, op: in, value: [403, 404] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 20, window: 1m }
     cooldown: 10m
     notify: [console, ops]
@@ -30,7 +30,7 @@ rules:
           op: regex
           value: '(?i)(passport|id[-_]?card|identity|kyc|licen[cs]e|contract|invoice|payslip|payroll|salary|members?|customers?|orders?)[^/]*\.(pdf|jpe?g|png|docx?|xlsx?|csv|zip)$'
         - { field: status, op: in, value: [403, 404] }
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 10m
     notify: [console, ops]
     message: "{remote_addr} asked for a private document that is not there: {request_path} -> {status}"
@@ -43,7 +43,7 @@ rules:
           op: regex
           value: '(?i)^/(uploads|storage|files|media)/.*\.(pdf|docx?|xlsx?|csv|zip)$'
         - { field: status, op: in, value: [200, 206] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 50, window: 5m }
     cooldown: 30m
     notify: [console, ops]
@@ -55,7 +55,7 @@ rules:
       all:
         - { field: request_path, op: regex, value: '^/(api/)?(users|members|orders|invoices)/[0-9]+' }
         - { field: status, op: in, value: [403, 404] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 20, window: 1m }
     cooldown: 10m
     notify: [console, ops]
@@ -68,7 +68,7 @@ rules:
         - { field: request_path, op: regex, value: '^/admin/(members|users|customers)(/|$)' }
         - { field: request_method, op: eq, value: GET }
         - { field: status, op: eq, value: 200 }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 100, window: 10m }
     cooldown: 30m
     notify: [console, ops]
@@ -80,7 +80,7 @@ rules:
         - { field: request_path, op: regex, value: '^/admin/orders(/|$)' }
         - { field: request_method, op: eq, value: GET }
         - { field: status, op: eq, value: 200 }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 200, window: 10m }
     cooldown: 30m
     notify: [console, ops]

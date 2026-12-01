@@ -180,6 +180,8 @@ Apache 的接法不一樣,見 [docs/log-format.md](docs/log-format.md#apache)。
 log_format httpdog escape=json
     '{"remote_addr":"$remote_addr",'
     '"host":"$host",'
+    '"server_name":"$server_name",'
+    '"site_addr":"$server_name $remote_addr",'
     '"request_method":"$request_method",'
     '"uri":"$uri",'
     '"request_uri":"$request_uri",'
@@ -192,7 +194,7 @@ log_format httpdog escape=json
 access_log syslog:server=unix:/run/httpdog/httpdog.sock,tag=nginx,nohostname httpdog;
 ```
 
-**規則裡的欄位名稱就是這裡的 JSON key**。想比對別的東西,在 `log_format` 加一個 key 就能在規則裡用。httpdog 自己另外加了一個欄位 `request_path`:使用者實際請求的路徑,不含查詢字串。比對路徑請用它,不要用 `uri`;請求被 nginx 交給 `index.php` 或錯誤頁時,`uri` 會跟著變。
+**規則裡的欄位名稱就是這裡的 JSON key**。想比對別的東西,在 `log_format` 加一個 key 就能在規則裡用。httpdog 自己另外加了一個欄位 `request_path`:使用者實際請求的路徑,不含查詢字串。比對路徑請用它,不要用 `uri`;請求被 nginx 交給 `index.php` 或錯誤頁時,`uri` 會跟著變。`server_name` 是站台(接手這個請求的 `server { }` 區塊的第一個名稱),`site_addr` 是站台加上來源 IP:範例規則用它們分組,每個站台的計數與冷卻各自分開。
 
 ### 兩種方式都要注意
 
@@ -240,9 +242,9 @@ rules:
         - { field: request_path, op: prefix, value: /login }
         - { field: request_method, op: eq, value: POST }
         - { field: status, op: in, value: [401, 403] }
-    group_by: remote_addr         # 每個 IP 各算各的
+    group_by: site_addr           # 每個站台的每個 IP 各算各的
     threshold: { count: 20, window: 60s }   # 60 秒內累積 20 次才通知
-    cooldown: 10m                 # 通知後,同一個 IP 10 分鐘內不再通知
+    cooldown: 10m                 # 通知後,同一個站台的同一個 IP 10 分鐘內不再通知
     notify: [console, ops]        # 要送到哪幾個 notifier
     message: "{remote_addr} repeated login failures"
 ```
@@ -253,7 +255,7 @@ rules:
 |---|---|
 | `when` | 條件。每一項是「log 的哪個欄位、怎麼比、跟什麼比」,可以用 `all`(全部成立)、`any`(任一成立)、`not`(反向)組合 |
 | `threshold` | 門檻:一段時間內累積幾次才通知。不寫就是命中一筆就通知 |
-| `group_by` | 分組:門檻與冷卻依這個欄位分開計算,例如每個 IP 各算各的 |
+| `group_by` | 分組:門檻與冷卻依這個欄位分開計算。`site_addr` 是每個站台的每個 IP 各算各的,`remote_addr` 是同一個 IP 在所有站台合起來算。不寫的話整條規則共用一個冷卻 |
 | `cooldown` | 冷卻:通知過後,同一組在這段時間內不再通知。不寫是 1 分鐘 |
 | `notify` | 要送到哪些 notifier |
 | `message` | 通知的文字,`{欄位名}` 會換成那筆 log 的值 |
@@ -398,6 +400,7 @@ sudo logger -u /run/httpdog/httpdog.sock -d -t nginx \
 | 起不來:`A dependency job for httpdog.service failed`,而且 `journalctl -u httpdog.socket` 有 `Failed to resolve group` | 這台機器的 nginx 用的是別的群組。改掉 `httpdog.socket` 裡的 `www-data`,見[誰可以送 log](#誰可以送-log) |
 | 規則應該要中卻沒中 | 欄位名稱與 `log_format` 的 key 不一致;或規則比對的是 `uri`,而 nginx 會把它換成 `/index.php` 或錯誤頁,這時該用 `request_path`(見 [docs/log-format.md](docs/log-format.md#things-to-watch-out-for)) |
 | 只通知一次就沒了 | 還在 `cooldown` 內,預設是 1 分鐘 |
+| 用 `site_addr` 分組的規則,所有 IP 與站台加起來只通知一次(告警結尾是 `site_addr=`,後面沒有值) | nginx 的 `log_format` 沒有 `server_name` 與 `site_addr`:規則檔比 nginx 片段新。換上現在的 `deploy/nginx-snippet.conf`,再 `sudo nginx -t && sudo systemctl reload nginx` |
 | log 出現 `killed by the OOM killer`,而且 httpdog 一直重啟 | httpdog 用到了 unit 檔設定的記憶體上限(`MemoryMax=256M`)。原因幾乎都是某條規則的 `group_by` 用了訪客可以任意決定的欄位(例如路徑),又剛好湧入大量不重複的值。改用值比較少的欄位分組(`remote_addr`)、縮短那條規則的 `window` 與 `cooldown`,或調高 `MemoryMax`;見 [docs/limits.md](docs/limits.md#known-limitations) |
 | 啟動後馬上停止、不再重啟 | 規則檔有錯(結束碼 78),看 `journalctl -u httpdog -n 20`。它停著的時候,第一行進來的 log 會讓 systemd 再試幾次,然後連 `httpdog.socket` 也一起放棄;所以修好規則檔之後要執行 `sudo systemctl start httpdog && sudo systemctl reload nginx` |
 | 同一個 IP 觸發所有人的門檻 | nginx 在代理後面,來源 IP 都是代理的 IP,要設定 `real_ip` |

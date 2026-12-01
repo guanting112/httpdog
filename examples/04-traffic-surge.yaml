@@ -22,6 +22,7 @@ rules:
     notify: [ops]
     message: "Site-wide traffic surge, latest: {host}{request_path}"
 
+  # The load one IP puts on this nginx, counted across every site
   - id: single-ip-flood
     when: { field: remote_addr, op: exists }
     group_by: remote_addr
@@ -44,7 +45,7 @@ rules:
       any:
         - { field: request_path, op: prefix, value: /search }
         - { field: request_path, op: prefix, value: /api/export }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 30, window: 60s }
     cooldown: 10m
     notify: [console, ops]
@@ -55,7 +56,7 @@ rules:
       field: http_user_agent
       op: regex
       value: '(?i)(python-requests|curl/|wget/|go-http-client|scrapy|okhttp|java/)'
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 100, window: 60s }
     cooldown: 30m
     notify: [console]
@@ -63,7 +64,7 @@ rules:
 
   - id: empty-user-agent
     when: { field: http_user_agent, op: in, value: ["", "-"] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 50, window: 60s }
     cooldown: 30m
     notify: [console]
@@ -72,7 +73,7 @@ rules:
   # A single response over 100 MB
   - id: large-response
     when: { field: body_bytes_sent, op: gt, value: 104857600 }
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 10m
     notify: [console]
     message: "{remote_addr} downloaded {body_bytes_sent} bytes: {request_path}"
