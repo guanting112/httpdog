@@ -24,7 +24,7 @@ rules:
         - { field: request_path, op: suffix, value: /.env }
         - { field: request_path, op: prefix, value: /.git/ }
         - { field: request_path, op: regex, value: '\.(sql|bak|tar\.gz)$' }
-    group_by: remote_addr
+    group_by: site_addr
     cooldown: 10m
     notify: [console, ops]
     message: "{remote_addr} tried to access {request_path} (status {status})"
@@ -35,7 +35,7 @@ rules:
         - { field: request_path, op: prefix, value: /login }
         - { field: request_method, op: eq, value: POST }
         - { field: status, op: in, value: [401, 403] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 20, window: 60s }
     cooldown: 10m
     notify: [console, ops]
@@ -54,6 +54,7 @@ rules:
       all:
         - { field: request_time, op: gt, value: 5 }
         - not: { field: request_path, op: prefix, value: /export/ }
+    group_by: server_name
     cooldown: 5m
     notify: [console, ops]
     message: "{request_path} took {request_time}s"

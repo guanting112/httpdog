@@ -16,7 +16,7 @@ rules:
         - { field: request_path, op: prefix, value: /login }
         - { field: request_method, op: eq, value: POST }
         - { field: status, op: in, value: [401, 403] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 20, window: 60s }
     cooldown: 10m
     notify: [console, ops]
@@ -39,7 +39,7 @@ rules:
       all:
         - { field: request_path, op: prefix, value: /password/reset }
         - { field: request_method, op: eq, value: POST }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 5, window: 10m }
     cooldown: 30m
     notify: [console, ops]
@@ -50,7 +50,7 @@ rules:
       all:
         - { field: request_path, op: prefix, value: /signup }
         - { field: request_method, op: eq, value: POST }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 10, window: 10m }
     cooldown: 30m
     notify: [console]
@@ -61,7 +61,7 @@ rules:
       all:
         - { field: request_path, op: prefix, value: /api/ }
         - { field: status, op: in, value: [401, 403] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 50, window: 60s }
     cooldown: 10m
     notify: [console]
@@ -69,7 +69,7 @@ rules:
 
   - id: rate-limited
     when: { field: status, op: eq, value: 429 }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 100, window: 60s }
     cooldown: 10m
     notify: [console]

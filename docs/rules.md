@@ -34,7 +34,7 @@ rules:
         - { field: request_path, op: prefix, value: /login }
         - { field: request_method, op: eq, value: POST }
         - { field: status, op: in, value: [401, 403] }
-    group_by: remote_addr
+    group_by: site_addr
     threshold: { count: 20, window: 60s }
     cooldown: 10m
     notify: [console, ops]
@@ -78,7 +78,7 @@ For what is sent, how to verify the signature and how retries work, see [webhook
 | `when` | Yes | The condition, see [when](#when-conditions) |
 | `notify` | Yes | List of notifier names to notify, at least one |
 | `threshold` | No | `{ count, window }`: notify only once `count` hits accumulate within `window`, then start counting again. When omitted, a single hit notifies |
-| `group_by` | No | Grouping field. Thresholds and cooldowns are tracked separately per value of this field, e.g. `remote_addr` counts each IP on its own. When omitted, the whole rule shares one group. Each value that is being counted takes a little memory until its window and cooldown have passed, so prefer a field with a limited number of values; see [limits.md](limits.md#known-limitations) |
+| `group_by` | No | Grouping field. Thresholds and cooldowns are tracked separately per value of this field: `site_addr` counts each IP on each site on its own, `server_name` each site, `remote_addr` each IP across all sites. When omitted, the whole rule shares one group, and so one cooldown. Each value that is being counted takes a little memory until its window and cooldown have passed, so prefer a field with a limited number of values; see [limits.md](limits.md#known-limitations) |
 | `cooldown` | No | Notify at most once per group within this period. **Default `1m`**; `0s` means no cooldown |
 | `message` | No | The notification text. `{field}` is replaced with that log line's value, or `-` when the field is missing. When omitted, the first 300 characters of the raw log line are attached |
 
@@ -186,8 +186,9 @@ The 7 templates under `examples/` are listed in the [README](../README.md#ready-
 - **Thresholds and paths are placeholders.** Set thresholds against your site's normal traffic and replace the paths (`/login`, `/checkout`, `/admin` and so on) with the real ones. Replay a recent access log with `--stdin` first and see how often they fire before going live.
 - **To combine several files**, concatenate their `rules` lists into one rule file and keep a single `notifiers` section. Rule `id`s must be unique.
 - **`01` to `06` all refer to `HTTPDOG_WEBHOOK_URL` and `HTTPDOG_WEBHOOK_SECRET`**; set both environment variables before checking the rule file. `00` only writes to the system log and needs neither.
-- **`01` to `06` only use fields from `deploy/nginx-snippet.conf`**, so they work once nginx is set up that way.
-- **`01` to `06` also work with `combined`**: add a `format: combined` line at the top of the file. `01`, `02`, `04` and `06` work as they are. `host-5xx`, `slow-request` and `slow-burst` in `03` and `payment-callback-slow` in `05` use fields `combined` does not have and fail at load time, so delete those rules first. `{host}` and `{request_time}` in messages show as `-`.
+- **`01` to `06` only use fields from `deploy/nginx-snippet.conf`**, so they work once nginx is set up that way. They group by `site_addr` and `server_name`, which older copies of the snippet do not have; without them every IP and site falls into one group.
+- **`01` to `06` also work with `combined`**, which has no site: add a `format: combined` line at the top of the file, change every `group_by: site_addr` to `remote_addr` and delete the `group_by: server_name` lines, so that every site is counted together. `host-5xx`, `slow-request` and `slow-burst` in `03` and `payment-callback-slow` in `05` need fields `combined` does not have, so delete those rules too; `httpdog -t` names any line that is left. `{host}` and `{request_time}` in messages show as `-`.
+- **Each site keeps its own count and cooldown.** Rules about one client group by `site_addr`, so an IP that probes three sites is reported on each of them; rules that fire on a single request with no client in mind, such as `slow-request`, group by `server_name`. Rules that count the whole machine together, such as `traffic-surge`, `upstream-5xx-burst` and `single-ip-flood`, are not grouped by site. To count an IP across every site instead, group by `remote_addr`.
 - **The templates match paths with `request_path`**, the path the client asked for, so they work on a site with a front controller (`try_files ... /index.php`) or custom error pages. The one exception is `sensitive-file-exposed`, which matches `uri`, the file nginx actually served; see [log-format.md](log-format.md#things-to-watch-out-for) for the difference.
 
 What to change in each file:
@@ -195,7 +196,7 @@ What to change in each file:
 | File | Before using it |
 |---|---|
 | `01-security-probe.yaml` | Public sites are scanned every day, so every rule but `sensitive-file-exposed` only writes to the system log. Behind a CDN or reverse proxy, set up nginx's `real_ip` first, or `remote_addr` is always the proxy. The regexes are heuristics: they tell you someone is trying, they do not block anything |
-| `02-auth-abuse.yaml` | Replace the paths (`/login`, `/password/reset`, `/signup`, `/api/`). The login rules assume a failed login answers 401 or 403. If yours answers 200 or redirects with 302, the access log cannot tell failure from success: remove the `status` condition and raise the threshold. `credential-stuffing` counts site-wide; set it above the failures of a normal peak hour |
+| `02-auth-abuse.yaml` | Replace the paths (`/login`, `/password/reset`, `/signup`, `/api/`). The login rules assume a failed login answers 401 or 403. If yours answers 200 or redirects with 302, the access log cannot tell failure from success: remove the `status` condition and raise the threshold. `credential-stuffing` counts every address on every site together; set it above the failures of a normal peak hour |
 | `03-site-health.yaml` | Set the thresholds against your traffic; on a quiet site lower `count`. `request_time` includes sending the response to a slow client, so exclude download paths the way `slow-request` excludes `/export/`. Delete `host-5xx` on a single site, and point `healthcheck-failing` at the path your monitoring really calls |
 | `04-traffic-surge.yaml` | These thresholds need the most tuning: set `traffic-surge` to 3 to 5 times your peak. The file turns on `overload`, because under a real flood httpdog may drop lines and the counts come out low. The rules only notify; to block, use nginx's `limit_req` or a CDN |
 | `05-critical-endpoints.yaml` | Replace every path, and the allow list in `admin-unknown-source` with the addresses of your office or VPN. There is no CIDR matching; for a subnet use `prefix` (`10.` or `192.168.1.`) |

@@ -5,7 +5,7 @@ httpdog understands two log formats; pick one with `format` at the top of the ru
 | | `format: json` (default) | `format: combined` |
 |---|---|---|
 | What changes on the web server | nginx gets a `log_format` block | nginx gets one line; Apache uses a pipe |
-| Available fields | You decide; the default setup has 10, and httpdog adds `request_path` | A fixed 13, without `host` and `request_time` |
+| Available fields | You decide; the default setup has 12, and httpdog adds `request_path` | A fixed 13, without `host`, `server_name`, `site_addr` and `request_time` |
 | A mistyped field name | Cannot be detected; the rule just never matches | Rejected at load time |
 
 Fields with the same name mean the same thing in both formats, so most rules work with either.
@@ -18,12 +18,14 @@ Fields with the same name mean the same thing in both formats, so most rules wor
 
 ## JSON format
 
-`deploy/nginx-snippet.conf` goes inside nginx's `http { }`; the install in the README does that by placing it in `/etc/nginx/conf.d/` (the snippet is shown in the [README](../README.md#option-2-json)). A `server { }` block with an `access_log` line of its own needs the snippet's `access_log syslog:...` line as well: nginx uses the lines of the innermost level that has any, so such a site sends httpdog nothing otherwise. The fields a rule can use are **the keys of the JSON on each log line**: what is available is decided by nginx's `log_format`. The default setup has these 10, and httpdog adds one of its own, `request_path`:
+`deploy/nginx-snippet.conf` goes inside nginx's `http { }`; the install in the README does that by placing it in `/etc/nginx/conf.d/` (the snippet is shown in the [README](../README.md#option-2-json)). A `server { }` block with an `access_log` line of its own needs the snippet's `access_log syslog:...` line as well: nginx uses the lines of the innermost level that has any, so such a site sends httpdog nothing otherwise. The fields a rule can use are **the keys of the JSON on each log line**: what is available is decided by nginx's `log_format`. The default setup has these 12, and httpdog adds one of its own, `request_path`:
 
 | Field | Type | nginx variable | Content | Example |
 |---|---|---|---|---|
 | `remote_addr` | String | `$remote_addr` | Client IP. Behind a proxy it is the proxy's IP unless `real_ip` is set up | `203.0.113.7` |
 | `host` | String | `$host` | Requested host name, without the port | `example.com` |
+| `server_name` | String | `$server_name` | The site: the first name of the `server { }` block that took the request, as written in the configuration. Empty for a block without `server_name` | `example.com` |
+| `site_addr` | String | `$server_name $remote_addr` | The site and the client IP. The example rules group by it, so that each site keeps its own count and cooldown | `example.com 203.0.113.7` |
 | `request_method` | String | `$request_method` | HTTP method, upper case | `POST` |
 | `uri` | String | `$uri` | Normalized path, without the query string | `/products` |
 | `request_uri` | String | `$request_uri` | The original path the client sent, with the query string, not decoded | `/products?page=2` |
@@ -51,6 +53,8 @@ Fields with the same name mean the same thing in both formats, so most rules wor
 - **`request_path` is what the client sent**, not decoded and not normalized: a request for `/%2eenv` or `/a/../.env` has exactly that as its `request_path`. nginx decodes and resolves those before choosing a file, and that result is `uri`.
 - **`uri` is the path after nginx's internal redirects.** On a site that hands requests to a front controller with `try_files ... /index.php` (common with Laravel and WordPress), every line has `uri` set to `/index.php`. A custom error page does the same to failed requests: with `error_page 404 /404.html;`, which the default nginx configuration of Rocky Linux 9 has, a request that ends in a 404 is logged with `uri` set to `/404.html`, so a rule that looks for `/.env` in `uri` does not see a probe that got a 404. `request_path` is not affected by either, which is why the example rules match paths with it.
 - **An empty string counts as present.** For a request without a Referer, `http_referer` is `""` and `exists` still holds. To catch empty values write `{ field: http_referer, op: eq, value: "" }`.
+
+- **Group by site with `server_name` or `site_addr`, not `host`.** `host` is the Host header the client sent and can be anything, so a rule grouped by it keeps a counter for every name a scanner makes up. `server_name` comes from your nginx configuration, so it has as many values as you have `server { }` blocks.
 
 ### Adding fields
 
@@ -92,7 +96,7 @@ The fields are a fixed 13:
 
 ### Differences from the JSON format
 
-- **There is no `host` and no `request_time`**; `combined` simply does not record them. Grouping by site and slow-request rules are therefore not possible. Switch to the JSON format if you need them.
+- **There is no `host`, `server_name`, `site_addr` or `request_time`**; `combined` simply does not record them. Grouping by site and slow-request rules are therefore not possible. Switch to the JSON format if you need them.
 - **Field names are checked at load time.** A name in `field` or `group_by` that is not in the table above (a typo, or `host` / `request_time`) is rejected. Names in `message` are not checked; a wrong one shows as `-`.
 - **`uri` and `request_path` are the same value, cut out of the request line**: everything after `?` is removed, without nginx's normalization. Both exist so that a rule written for the JSON format, where they differ, works here unchanged. Encodings such as `%2F` are not decoded and `../` is not resolved. The upside is that `try_files` has no effect on it: you see the path the client sent.
 - **`-` always becomes an empty string**, the same as a missing header in the JSON format.
