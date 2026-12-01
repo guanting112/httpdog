@@ -57,7 +57,7 @@ It only matches and notifies. It does not store logs and has no query interface;
 5. [Day-to-day operations](#5-day-to-day-operations)
 6. [Troubleshooting](#6-troubleshooting)
 
-Also: [Command line](#command-line), [More documentation](#more-documentation), [Development](#development)
+Also: [Command line](#command-line), [More documentation](#more-documentation)
 
 ## 1. Install on Ubuntu
 
@@ -120,7 +120,7 @@ ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 4
 
 **That log is where everything httpdog does shows up**: alerts, webhook failures, the result of a reload, and the reason when it does not start. `journalctl -u httpdog -f` follows it live. With the placeholder URL of step 3, each `ALERT` is followed by a few `webhook attempt N failed` lines; that is the fake URL, not a fault.
 
-**No `ALERT`?** The usual reason is in step 5: a `server { }` block with an `access_log` line of its own does not use the one in `conf.d`. Add the `access_log syslog:...` line from `/etc/nginx/conf.d/httpdog.conf` inside that `server { }` block as well, and reload nginx. Other reasons are in [Troubleshooting](#6-troubleshooting).
+**Your own sites.** The `curl` above reaches nginx's default site. A site whose `server { }` block has an `access_log` line of its own does not use the one in `conf.d`, and sends httpdog nothing: add the `access_log syslog:...` line from `/etc/nginx/conf.d/httpdog.conf` inside that block too, and reload nginx. `sudo nginx -T | grep -E 'server_name|access_log'` shows which sites have one. No `ALERT` at all? See [Troubleshooting](#6-troubleshooting).
 
 Notes:
 
@@ -138,18 +138,6 @@ Notes:
 - Step 5 uses the JSON log format, which the example rule file needs. To leave nginx's log format alone, or for Apache, see [section 2](#2-feed-it-logs).
 - The service needs no account created in advance (the unit file uses `DynamicUser`). systemd reads `secrets.env` as root before dropping privileges, so the service itself cannot touch that file.
 - The rule templates under `examples/` are in the repository, not in the release: `git clone`, or download the Source code archive on the release page.
-
-### Building from source
-
-For a system the release has no binary for, or to run your own changes. Rust 1.85 or later is needed.
-
-```bash
-git clone https://github.com/guanting112/httpdog.git && cd httpdog
-cargo build --release
-./target/release/httpdog --version
-```
-
-To install that build, use `sudo install -m 755 target/release/httpdog /usr/local/bin/` in place of step 1 above; `rules.example.yaml` and the two unit files under `deploy/` are already in the clone.
 
 ## 2. Feed it logs
 
@@ -454,20 +442,10 @@ httpdog [--config rules.yaml] [-t] [--stdin] [--version]
 | [docs/log-format.md](docs/log-format.md) | The fields of both log formats, connecting Apache, adding fields |
 | [docs/webhook.md](docs/webhook.md) | Every field of the webhook body, verifying the signature, a receiver example |
 | [docs/limits.md](docs/limits.md) | Known limitations, and which parts have actually been verified and which have not |
-| [docs/development.md](docs/development.md) | Development and releases: code layout, tests, CI |
+| [docs/development.md](docs/development.md) | Building from source, development and releases: code layout, tests, CI |
 | [CHANGELOG.md](CHANGELOG.md) | Changes in each version |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability, and what counts as one |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a bug or propose a change, and the design rules |
-
-## Development
-
-```bash
-make ci             # Format check, clippy, unit tests, example rule file checks, smoke tests; run before committing
-make fuzz           # Fuzz the log parsers and the rule engine, every target at once, 60s each (FUZZTIME=300 for longer)
-make                # List every target
-```
-
-Details are in [docs/development.md](docs/development.md).
 
 ## License
 

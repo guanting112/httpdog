@@ -57,7 +57,7 @@ nginx / Apache ──每筆請求的 log──▶ httpdog(照規則比對)──
 5. [日常維運](#5-日常維運)
 6. [遇到問題](#6-遇到問題)
 
-其他:[命令列](#命令列)、[更多文件](#更多文件)、[開發](#開發)
+其他:[命令列](#命令列)、[更多文件](#更多文件)
 
 ## 1. 安裝到 Ubuntu
 
@@ -120,7 +120,7 @@ ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 4
 
 **httpdog 做的每件事都會出現在這份 log 裡**:告警、webhook 送失敗、reload 的結果,以及起不來的原因。`journalctl -u httpdog -f` 可以即時跟著看。第 3 步用的若是暫時的網址,每則 `ALERT` 後面會跟著幾行 `webhook attempt N failed`;那是因為網址是假的,不是哪裡壞了。
 
-**沒有 `ALERT`?** 最常見的原因在第 5 步:`server { }` 區塊裡如果有自己的 `access_log`,它就不會用 `conf.d` 裡的那一行。把 `/etc/nginx/conf.d/httpdog.conf` 裡 `access_log syslog:...` 那一行也加進那個 `server { }` 區塊,再 reload nginx。其他原因見[遇到問題](#6-遇到問題)。
+**你自己的網站。** 上面的 `curl` 打到的是 nginx 的預設站台。`server { }` 區塊裡有自己 `access_log` 的站台,不會用 `conf.d` 裡的那一行,什麼都不會送給 httpdog:把 `/etc/nginx/conf.d/httpdog.conf` 裡 `access_log syslog:...` 那一行也加進那個區塊,再 reload nginx。`sudo nginx -T | grep -E 'server_name|access_log'` 可以看出哪些站台有自己的 `access_log`。完全沒有 `ALERT`?見[遇到問題](#6-遇到問題)。
 
 補充:
 
@@ -138,18 +138,6 @@ ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 4
 - 第 5 步用的是 JSON 格式的 log,範例規則檔需要它。不想動 nginx 的 log 格式,或用的是 Apache,見[第 2 節](#2-把-log-接進來)。
 - 服務不需要事先建立帳號(unit 檔用了 `DynamicUser`)。`secrets.env` 由 systemd 以 root 讀取後才降權,服務本身碰不到那個檔案。
 - `examples/` 底下的規則範本在 repo 裡,不在 Release 的附件裡:用 `git clone`,或下載 Release 頁面上的 Source code 壓縮檔。
-
-### 自己編譯
-
-Release 沒有提供執行檔的系統,或是想跑自己改過的版本時用。需要 Rust 1.85 以上。
-
-```bash
-git clone https://github.com/guanting112/httpdog.git && cd httpdog
-cargo build --release
-./target/release/httpdog --version
-```
-
-要安裝自己編譯的版本,把上面的第 1 步換成 `sudo install -m 755 target/release/httpdog /usr/local/bin/`;`rules.example.yaml` 與 `deploy/` 底下的兩個 unit 檔在 clone 下來的目錄裡就有。
 
 ## 2. 把 log 接進來
 
@@ -455,20 +443,10 @@ httpdog [--config rules.yaml] [-t] [--stdin] [--version]
 | [docs/log-format.md](docs/log-format.md) | 兩種 log 格式各有哪些欄位、Apache 的接法、怎麼加欄位 |
 | [docs/webhook.md](docs/webhook.md) | webhook 每個欄位的說明、簽章怎麼驗證、接收端範例 |
 | [docs/limits.md](docs/limits.md) | 已知限制,以及哪些部分實際驗證過、哪些還沒有 |
-| [docs/development.md](docs/development.md) | 開發與發版:程式結構、測試、CI |
+| [docs/development.md](docs/development.md) | 自己編譯、開發與發版:程式結構、測試、CI |
 | [CHANGELOG.md](CHANGELOG.md) | 各版本的變動 |
 | [SECURITY.md](SECURITY.md) | 怎麼回報安全性漏洞,以及哪些情況算漏洞 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 怎麼回報問題或提出修改,以及設計原則 |
-
-## 開發
-
-```bash
-make ci             # 格式檢查、clippy、單元測試、範例規則檔的檢查、煙霧測試,提交前跑一次
-make fuzz           # 對 log 解析器與規則引擎做模糊測試,所有 target 同時跑,各 60 秒(FUZZTIME=300 可以跑久一點)
-make                # 列出所有目標
-```
-
-細節見 [docs/development.md](docs/development.md)。
 
 ## 授權
 

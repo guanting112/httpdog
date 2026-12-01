@@ -4,6 +4,11 @@ Notable changes in each version. The release workflow uses the section for a ver
 
 ## [Unreleased]
 
+### Changed
+
+- The README's install now says, right after the test request, that a site whose `server { }` block has an `access_log` line of its own needs httpdog's line as well. The test request reaches nginx's default site, so its alert could show up while the real sites sent httpdog nothing; before, the README raised this only when no alert showed up.
+- Building from source and the development commands moved from the README to `docs/development.md`.
+
 ## [0.3.1] - 2026-11-22
 
 The program is unchanged. This release is for the files that come with it: the example rule file the install downloads is much shorter, and there is a seventh rule template.
