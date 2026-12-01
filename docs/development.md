@@ -1,8 +1,18 @@
 # Development
 
-## Common commands
+## Building from source
 
-Rust 1.85 or later is required (edition 2024). CI and releases use the latest stable at the time; the most recent local build and test run used 1.100.0.
+For a system the release has no binary for, or to run your own changes. Rust 1.85 or later is required (edition 2024). CI and releases use the latest stable at the time; the most recent local build and test run used 1.100.0.
+
+```bash
+git clone https://github.com/guanting112/httpdog.git && cd httpdog
+cargo build --release
+./target/release/httpdog --version
+```
+
+To install that build, follow the [install in the README](../README.md#1-install-on-ubuntu) with `sudo install -m 755 target/release/httpdog /usr/local/bin/` in place of step 1. The files step 2 downloads are already in the clone: `rules.example.yaml`, and the two unit files and the nginx snippet under `deploy/`.
+
+## Common commands
 
 ```bash
 cargo build --release
