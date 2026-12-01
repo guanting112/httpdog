@@ -111,11 +111,11 @@ curl -s -o /dev/null http://127.0.0.1/.env
 journalctl -u httpdog -n 5
 ```
 
-The log should have these two lines, the second being the alert (the status is whatever your site answers):
+The log should have these two lines, the second being the alert (the status is whatever your site answers, and `_` is the `server_name` of nginx's default site):
 
 ```
 httpdog started: 4 rule(s), listening on unix:/run/httpdog/httpdog.sock (socket held by systemd)
-ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 404) | remote_addr=127.0.0.1
+ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 404) | site_addr=_ 127.0.0.1
 ```
 
 **That log is where everything httpdog does shows up**: alerts, webhook failures, the result of a reload, and the reason when it does not start. `journalctl -u httpdog -f` follows it live. With the placeholder URL of step 3, each `ALERT` is followed by a few `webhook attempt N failed` lines; that is the fake URL, not a fault.

@@ -111,11 +111,11 @@ curl -s -o /dev/null http://127.0.0.1/.env
 journalctl -u httpdog -n 5
 ```
 
-log 裡應該有這兩行,第二行就是告警(狀態碼依你的網站怎麼回應而定):
+log 裡應該有這兩行,第二行就是告警(狀態碼依你的網站怎麼回應而定;`_` 是 nginx 預設站台的 `server_name`):
 
 ```
 httpdog started: 4 rule(s), listening on unix:/run/httpdog/httpdog.sock (socket held by systemd)
-ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 404) | remote_addr=127.0.0.1
+ALERT [httpdog] sensitive-file-probe | 127.0.0.1 tried to access /.env (status 404) | site_addr=_ 127.0.0.1
 ```
 
 **httpdog 做的每件事都會出現在這份 log 裡**:告警、webhook 送失敗、reload 的結果,以及起不來的原因。`journalctl -u httpdog -f` 可以即時跟著看。第 3 步用的若是暫時的網址,每則 `ALERT` 後面會跟著幾行 `webhook attempt N failed`;那是因為網址是假的,不是哪裡壞了。
