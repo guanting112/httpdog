@@ -4,11 +4,16 @@ Notable changes in each version. The release workflow uses the section for a ver
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-01
+
+The nginx snippet and the rule files the install downloads give each site its own alerts. The program behaves as in 0.3.1; two of its dependencies are updated. On a machine that already runs httpdog, install the new `deploy/nginx-snippet.conf` and reload nginx before taking up the new rule files.
+
 ### Changed
 
 - **Each site gets its own alerts.** The nginx snippet has two more fields: `server_name`, the site (the first name of the `server { }` block that took the request), and `site_addr`, the site and the client IP. In `rules.example.yaml` and the templates under `examples/`, the rules that grouped by `remote_addr` group by `site_addr`, and the rules that fire on a single request group by `server_name` (`host-5xx` did by `host`, `sensitive-file-exposed` by `uri`). An IP that probes several sites, or a failure on several sites, used to be reported once for all of them within the cooldown; now each site is reported. The rules that count the whole machine together (`traffic-surge`, `upstream-5xx-burst`, `single-ip-flood` and the like) are unchanged. **Install the new `deploy/nginx-snippet.conf` before using the new rule files**: with the old snippet there is no `site_addr`, and every IP and site falls into one group. A rule file you already have keeps working as it is. With `format: combined`, which has no site, see "Using the rule templates" in `docs/rules.md`.
 - The README's install now says, right after the test request, that a site whose `server { }` block has an `access_log` line of its own needs httpdog's line as well. The test request reaches nginx's default site, so its alert could show up while the real sites sent httpdog nothing; before, the README raised this only when no alert showed up.
 - Building from source and the development commands moved from the README to `docs/development.md`.
+- `regex` 1.13.2 and `ureq` 3.5.2, both patch releases.
 
 ## [0.3.1] - 2026-11-22
 
@@ -149,7 +154,8 @@ First release.
 - There is no built-in file-reading mode; reading a log file needs `tail -F` piped into `--stdin`.
 - Verified under systemd with real nginx and Apache on Ubuntu 22.04 to 26.04, Debian 11 to 13, Fedora 44 and Rocky Linux 10, but not yet under production traffic. See `docs/limits.md` for the full list and the verification status.
 
-[Unreleased]: https://github.com/guanting112/httpdog/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/guanting112/httpdog/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/guanting112/httpdog/releases/tag/v0.3.2
 [0.3.1]: https://github.com/guanting112/httpdog/releases/tag/v0.3.1
 [0.3.0]: https://github.com/guanting112/httpdog/releases/tag/v0.3.0
 [0.2.3]: https://github.com/guanting112/httpdog/releases/tag/v0.2.3
