@@ -47,14 +47,14 @@ A webhook has this one body. There is no setting to switch it.
   "kind": "rule",
   "rule": "login-bruteforce",
   "timestamp": 1794416274,
-  "text": "[httpdog] login-bruteforce | 198.51.100.9 repeated login failures | 3x in 60s | remote_addr=198.51.100.9",
+  "text": "[httpdog] login-bruteforce | 198.51.100.9 repeated login failures | 20x in 60s | site_addr=example.com 198.51.100.9",
   "message": "198.51.100.9 repeated login failures",
-  "group_by": "remote_addr",
-  "group": "198.51.100.9",
-  "hits": 3,
+  "group_by": "site_addr",
+  "group": "example.com 198.51.100.9",
+  "hits": 20,
   "window_secs": 60,
   "dropped": null,
-  "event": { "remote_addr": "198.51.100.9", "uri": "/login", "status": 401 }
+  "event": { "remote_addr": "198.51.100.9", "site_addr": "example.com 198.51.100.9", "uri": "/login", "status": 401 }
 }
 ```
 
@@ -69,7 +69,7 @@ A webhook has this one body. There is no setting to switch it.
 | `text` | String | The whole alert as one line, identical to the line in the system log. Use this to show the alert to people as it is. It never contains a control character: a newline or similar inside a value is written in escaped form (`\n`) |
 | `message` | String | The message alone: the rule's `message` after substitution, or the first 300 characters of the raw log line when the rule has no `message` |
 | `group_by` | String or null | The rule's `group_by` field name |
-| `group` | String or null | This group's value, such as an IP |
+| `group` | String or null | This group's value, such as an IP, or a site and an IP |
 | `hits` | Number or null | Hits accumulated within the threshold window. null when the rule has no `threshold` |
 | `window_secs` | Number or null | Length of the threshold window in seconds |
 | `dropped` | Number or null | Set only for `overload` alerts: how many lines this report covers |
